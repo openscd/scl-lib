@@ -25,13 +25,10 @@ export function updateLNodeType(
   if (!existingLNodeType) return [];
 
   // Import the new one including its children
-  const inserts = importLNodeType(lNodeType, targetDoc);
-
-  // Remove the existing LNodeType
-  const removeEdit: EditV2 = { node: existingLNodeType };
+  const edits = importLNodeType(lNodeType, targetDoc, { overwrite: true });
 
   // Update the substation section
   const removes = updateLnType(lNodeType, targetDoc);
 
-  return [...inserts, removeEdit, ...removes];
+  return [...edits, ...removes];
 }
