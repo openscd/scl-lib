@@ -14,7 +14,7 @@
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Documentation version");
   select.style.cssText =
-    "position:relative;z-index:1;max-width:18vw;margin:0 0.5rem;padding:0.2rem;" +
+    "position:relative;z-index:1;min-width:6rem;max-width:max(6rem,18vw);margin:0 0.25rem;padding:0.2rem 0.4rem;" +
     "color:var(--color-text);background:var(--color-background);" +
     "border:1px solid var(--color-accent);border-radius:4px;font:inherit";
   for (const version of versions) {
@@ -37,6 +37,6 @@
   // On small screens, leave room for the selector, search and menu
   title.style.cssText =
     "display:inline-block;vertical-align:middle;white-space:nowrap;" +
-    "max-width:calc(82vw - 10rem);overflow:hidden;text-overflow:ellipsis";
+    "max-width:calc(100vw - 15.5rem);overflow:hidden;text-overflow:ellipsis";
   title.after(select);
 })();
