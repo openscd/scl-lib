@@ -76,4 +76,28 @@ describe("updateLnType", () => {
     expect(removedResourceNames).to.not.include("ValidPhPhMag");
     expect(removedResourceNames).to.not.include("CrossValidARef");
   });
+
+  [
+    { content: "identical", dO: `<DO name="Beh" type="Beh"/>` },
+    { content: "reordered", dO: `<DO type="Beh" name="Beh"/>` },
+  ].forEach(({ content, dO }) =>
+    it(`keeps the LNodeType when updating with ${content} content`, () => {
+      const toDoc = (child: string) =>
+        new DOMParser().parseFromString(
+          `<SCL xmlns="http://www.iec.ch/61850/2003/SCL"><DataTypeTemplates>
+            <LNodeType lnClass="CILO" id="CILO">${child}</LNodeType>
+            <DOType cdc="ENS" id="Beh"><DA name="stVal" fc="ST" bType="INT32"/></DOType>
+          </DataTypeTemplates></SCL>`,
+          "application/xml",
+        );
+      const target = toDoc(`<DO name="Beh" type="Beh"/>`);
+
+      const edits = updateLNodeType(
+        toDoc(dO).querySelector("LNodeType")!,
+        target,
+      );
+
+      expect(edits.length).to.equal(0);
+    }),
+  );
 });

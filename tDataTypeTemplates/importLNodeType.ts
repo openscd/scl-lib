@@ -3,118 +3,45 @@ import { EditV2, Insert } from "@openscd/oscd-api";
 import { createElement } from "../foundation/utils.js";
 
 import { getReference } from "../tBaseElement/getReference.js";
-import { isEqualNode } from "./foundation.js";
+import { hashElement, isEqualNode } from "./foundation.js";
 
 type ImportLNodeTypeOptions = {
   overwrite?: boolean;
 };
 
-function removeDuplicates(inserts: Insert[]): Insert[] {
-  const uniqueInserts: Insert[] = [];
-  const uniqueIDs: string[] = [];
+const typeTags = ["LNodeType", "DOType", "DAType", "EnumType"];
 
-  inserts.forEach((insert) => {
-    const id = (insert.node as Element).getAttribute("id");
-    if (!id) uniqueInserts.push(insert);
-    else if (!uniqueIDs.includes(id)) {
-      uniqueIDs.push(id);
-      uniqueInserts.push(insert);
-    }
-  });
-
-  return uniqueInserts;
-}
-
-function insertDataType(
-  dataType: Element,
-  targetDataTypeTemplate: Element,
-): Insert | undefined {
-  const existingDataType = targetDataTypeTemplate.querySelector(
-    `${dataType.tagName}[id="${dataType.getAttribute("id")}"] `,
+function findType(
+  root: Element | null,
+  tag: string,
+  id: string | null,
+): Element | null {
+  return (
+    Array.from(root?.children ?? []).find(
+      (type) => type.tagName === tag && type.getAttribute("id") === id,
+    ) ?? null
   );
-  if (existingDataType && isEqualNode(dataType, existingDataType)) return;
-
-  const node = dataType.cloneNode(true);
-  // const node = dataType;
-
-  return {
-    parent: targetDataTypeTemplate,
-    node,
-    reference: getReference(targetDataTypeTemplate, dataType.tagName),
-  };
 }
 
-function insertDataTypes(dataTypes: Element[], targetScl: Element): Insert[] {
-  const dataTypeEdit: Insert[] = [];
-
-  const targetDataTypeTemplates = targetScl.querySelector(
-    ":root > DataTypeTemplates",
-  )
-    ? targetScl.querySelector(":root > DataTypeTemplates")!
-    : createElement(targetScl.ownerDocument, "DataTypeTemplates", {});
-
-  if (!targetDataTypeTemplates.parentElement) {
-    dataTypeEdit.push({
-      parent: targetScl,
-      node: targetDataTypeTemplates,
-      reference: getReference(targetScl, "DataTypeTemplates"),
-    });
-  }
-
-  dataTypeEdit.push(
-    ...(dataTypes
-      .map((dataType) => insertDataType(dataType, targetDataTypeTemplates))
-      .filter((insert) => !!insert) as Insert[]),
-  );
-
-  return removeDuplicates(dataTypeEdit);
-}
-
-function getDaTypes(parent: Element): Element[] {
-  const doc = parent.ownerDocument;
-
-  const daTypes = Array.from(
-    parent.querySelectorAll(":scope > DA, :scope > BDA"),
-  )
-    .map((dAorBda) =>
-      doc.querySelector(
-        `:root > DataTypeTemplates > DAType[id="${dAorBda.getAttribute(
-          "type",
-        )}"]`,
-      ),
-    )
-    .filter((daType) => !!daType) as Element[];
-
-  const sndLvDaTypes = daTypes.flatMap((daType) => getDaTypes(daType));
-
-  return [...daTypes, ...sndLvDaTypes];
-}
-
-function getDoTypes(parent: Element): Element[] {
-  const doc = parent.ownerDocument;
-
-  const doTypes = Array.from(
-    parent.querySelectorAll(":scope > DO, :scope > SDO"),
-  )
-    .map((dOorSdo) =>
-      doc.querySelector(
-        `:root > DataTypeTemplates > DOType[id="${dOorSdo.getAttribute(
-          "type",
-        )}"]`,
-      ),
-    )
-    .filter((doType) => !!doType) as Element[];
-
-  const sndLvDoTypes = doTypes.flatMap((doType) => getDoTypes(doType));
-
-  return [...doTypes, ...sndLvDoTypes];
+/** @returns tag name of the data type that `child` refers to */
+function referencedTag(child: Element): string | null {
+  if (["DO", "SDO"].includes(child.tagName)) return "DOType";
+  if (!["DA", "BDA"].includes(child.tagName)) return null;
+  return child.getAttribute("bType") === "Enum" ? "EnumType" : "DAType";
 }
 
 /**
  * Importing `LNodeType` including all its sub data structures `DOType`,
  * `DAType` and `EnumType` including a check for duplicate data.
+ *
+ * Types that already exist in the target with the same content are reused. If
+ * the `id` is already used for different content, the imported type gets a new
+ * `id` made of the original one and a hash of its content. This also applies to
+ * the `LNodeType`, so read its `id` from the returned edits.
  * @param lNodeType the `LNodeType` element to be imported
  * @param targetDoc the target XML document to import to
+ * @param option.overwrite whether to replace an existing `LNodeType` with the
+ * same `id` instead. The types it refers to are never replaced.
  * @returns an edit array inserting data type template
  */
 export function importLNodeType(
@@ -122,39 +49,64 @@ export function importLNodeType(
   targetDoc: XMLDocument,
   option: ImportLNodeTypeOptions = {},
 ): EditV2[] {
-  const doc = lNodeType.ownerDocument;
   const targetScl = targetDoc.querySelector("SCL");
-
   if (!targetScl) return [];
 
-  const doTypes = getDoTypes(lNodeType);
-
-  const daTypes = doTypes.flatMap((doType) => getDaTypes(doType));
-
-  const enumTypes = [...doTypes, ...daTypes].flatMap(
-    (doOrDaType) =>
-      Array.from(
-        doOrDaType.querySelectorAll('BDA[bType="Enum"], DA[bType="Enum"]'),
-      )
-        .map((dAorBda) =>
-          doc.querySelector(`EnumType[id="${dAorBda.getAttribute("type")}"]`),
-        )
-        .filter((enumType) => !!enumType) as Element[],
+  const source = lNodeType.ownerDocument.querySelector(
+    ":root > DataTypeTemplates",
   );
+  const existing = targetScl.querySelector(":scope > DataTypeTemplates");
+  const target = existing ?? createElement(targetDoc, "DataTypeTemplates", {});
 
-  const inserts = insertDataTypes(
-    [lNodeType, ...doTypes, ...daTypes, ...enumTypes],
-    targetScl,
-  );
-  if (option.overwrite === undefined || option.overwrite === false)
-    return inserts;
+  const newTypes: Element[] = [];
+  const removes: EditV2[] = [];
+  const importedIds = new Map<Element, string>();
 
-  const duplicatedLNodeType = targetScl.querySelector(
-    `:root > DataTypeTemplates > LNodeType[id="${lNodeType.getAttribute(
-      "id",
-    )}"]`,
-  );
-  if (!duplicatedLNodeType) return inserts;
+  /** Imports `type` after the types it refers to, @returns its id in the target */
+  function importType(type: Element): string {
+    const known = importedIds.get(type);
+    if (known) return known;
 
-  return [...inserts, { node: duplicatedLNodeType }];
+    const node = type.cloneNode(true) as Element;
+    for (const child of Array.from(node.children)) {
+      const tag = referencedTag(child);
+      const subType = tag && findType(source, tag, child.getAttribute("type"));
+      if (subType) child.setAttribute("type", importType(subType));
+    }
+
+    let id = node.getAttribute("id")!;
+    let sameId = findType(target, node.tagName, id);
+    if (sameId && !isEqualNode(node, sameId)) {
+      if (type === lNodeType && option.overwrite) {
+        removes.push({ node: sameId });
+        sameId = null;
+      } else {
+        id = `${id}_${hashElement(node)}`;
+        node.setAttribute("id", id);
+        sameId = findType(target, node.tagName, id);
+      }
+    }
+
+    if (!sameId) newTypes.push(node);
+    importedIds.set(type, id);
+    return id;
+  }
+
+  importType(lNodeType);
+
+  const inserts: Insert[] = newTypes
+    .sort((a, b) => typeTags.indexOf(a.tagName) - typeTags.indexOf(b.tagName))
+    .map((node) => ({
+      parent: target,
+      node,
+      reference: getReference(target, node.tagName),
+    }));
+  if (!existing)
+    inserts.unshift({
+      parent: targetScl,
+      node: target,
+      reference: getReference(targetScl, "DataTypeTemplates"),
+    });
+
+  return [...inserts, ...removes];
 }
