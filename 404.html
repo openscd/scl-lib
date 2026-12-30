@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found - @openscd/scl-lib</title>
+    <script>
+      // Links from before the docs had versions, e.g. /scl-lib/functions/find.html,
+      // continue in the latest release.
+      const [, base, page] = /^(\/[^/]+\/)(.*)$/.exec(location.pathname) ?? [];
+      if (/^(functions|interfaces|types|modules\.html)/.test(page))
+        fetch(`${base}versions.json`, { cache: "no-cache" })
+          .then((response) => response.json())
+          .then(({ latest }) =>
+            location.replace(`${base}${latest}/${page}${location.hash}`),
+          );
+    </script>
+  </head>
+  <body>
+    <h1>Page not found</h1>
+    <p><a href="/scl-lib/">Go to the latest docs</a></p>
+  </body>
+</html>
