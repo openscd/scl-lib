@@ -52,3 +52,11 @@ jobs:
 
       - name: Publish to npm
         run: npm publish --access public
+
+  publish-docs:
+    needs: [release-please, npm-publish]
+    if: ${{ needs.release-please.outputs.release_created }}
+    permissions:
+      contents: write
+      pages: write
+    uses: ./.github/workflows/docs.yml

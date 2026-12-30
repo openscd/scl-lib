@@ -20,8 +20,8 @@
     "test": "wtr --coverage",
     "test:watch": "wtr --watch --coverage",
     "doc": "npx rimraf doc && typedoc --out doc index.ts",
-    "deploy": "npm run doc && gh-pages --dist 'doc'",
-    "build": "npx rimraf dist && tsc"
+    "build": "npx rimraf dist && tsc",
+    "doc:site": "node docs/site/build.mjs"
   },
   "dependencies": {
     "@openscd/oscd-api": "0.1.5"
@@ -35,7 +35,6 @@
     "chai": "npm:@esm-bundle/chai@^4.3.4-fix.0",
     "concurrently": "^8.0.1",
     "eslint": "^8.40.0",
-    "gh-pages": "^5.0.0",
     "prettier": "^3.1.0",
     "typedoc": "^0.24.7",
     "typescript": "^5.0.4"
