@@ -56,27 +56,7 @@ jobs:
   publish-docs:
     needs: [release-please, npm-publish]
     if: ${{ needs.release-please.outputs.release_created }}
-    runs-on: ubuntu-latest
     permissions:
       contents: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "lts/*"
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build and publish docs to GitHub Pages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
-        run: |
-          # gh-pages pushes from its own clone, so the credentials and identity
-          # must be available outside of this checkout.
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          npm run deploy -- --message "docs: publish ${TAG_NAME}"
+      pages: write
+    uses: ./.github/workflows/docs.yml
