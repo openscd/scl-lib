@@ -4,24 +4,13 @@ import { createElement } from "../foundation/utils.js";
 import { getReference } from "../tBaseElement/getReference.js";
 import { insertSubscriptionSupervisions } from "../tLN/supervision/insertSubscriptionSupervisions.js";
 
-import { doesFcdaMeetExtRefRestrictions } from "./doesFcdaMeetExtRefRestrictions.js";
-
-const serviceTypes: Partial<Record<string, "Report" | "GOOSE" | "SMV">> = {
-  ReportControl: "Report",
-  GSEControl: "GOOSE",
-  SampledValueControl: "SMV",
-};
+import { checkSubscribe, serviceTypes } from "./checkSubscribe.js";
 
 export type SubscribeOptions = {
   /** Disables checks before subscription. !!Use with care */
   force: boolean;
   /** Whether to ignore adding subscription supervision (LGOS / LSVS). Default false */
   ignoreSupervision: boolean;
-  /** Whether to check only service type (pServT) and basic type (not pDO and pLN). Default false */
-  checkOnlyBType: boolean;
-};
-
-export type ValidSubscribeOptions = {
   /** Whether to check only service type (pServT) and basic type (not pDO and pLN). Default false */
   checkOnlyBType: boolean;
 };
@@ -200,42 +189,6 @@ function createSubscribeEdits(
   return [...inputEdits, ...extRefEdits];
 }
 
-function invalidSink(sink: Element): boolean {
-  if (sink.tagName === "ExtRef")
-    return !sink.getAttribute("intAddr") || !!sink.getAttribute("iedName");
-
-  return !(
-    sink.tagName === "LN" ||
-    sink.tagName === "LN0" ||
-    sink.tagName === "Inputs"
-  );
-}
-
-function validSubscribeConditions(
-  connection: Connection,
-  options: ValidSubscribeOptions = { checkOnlyBType: false },
-): boolean {
-  if (invalidSink(connection.sink)) return false;
-
-  //TODO: check connection via Communication section
-
-  const fcda = connection.source.fcda;
-  const controlBlock = connection.source.controlBlock;
-  const serviceType = controlBlock
-    ? serviceTypes[controlBlock.tagName]
-    : "Poll";
-  if (
-    connection.sink.tagName === "ExtRef" &&
-    !doesFcdaMeetExtRefRestrictions(connection.sink, fcda, {
-      controlBlockType: serviceType,
-      checkOnlyBType: options.checkOnlyBType,
-    })
-  )
-    return false;
-
-  return true;
-}
-
 /**
  * A function to subscribe [[`source`]](s) to [[`sink`]](s).
  * > Be aware that this function is producing a diff to the actual SCL.
@@ -273,11 +226,7 @@ export function subscribe(
 
   const validConnections = options.force
     ? connections
-    : (connections.filter((conn) =>
-        validSubscribeConditions(conn, {
-          checkOnlyBType: options.checkOnlyBType,
-        }),
-      ) as Connection[]);
+    : connections.filter((conn) => checkSubscribe(conn, options).allowed);
 
   const extRefEdits = createSubscribeEdits(validConnections);
 

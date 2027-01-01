@@ -4,6 +4,8 @@ import { createElement } from "../foundation/utils.js";
 
 import { getReference } from "../tBaseElement/getReference.js";
 
+import { checkInsertIed } from "./checkInsertIed.js";
+
 export type InsertIedOptions = {
   addCommunicationSection: boolean;
 };
@@ -371,18 +373,6 @@ function addDataTypeTemplates(newIed: Element, scl: Element): Insert[] {
   );
 }
 
-function isNameUnique(scl: Element, ied: Element): boolean {
-  return !!scl.querySelector(`IED[name="${ied.getAttribute("name")}"]`);
-}
-
-function isIED(node: Node): node is Element {
-  return (node as Element).tagName === "IED";
-}
-
-function isSCL(node: Node): node is Element {
-  return (node as Element).tagName === "SCL";
-}
-
 /** Function to import !single IEDs with its `DataTypeTemplates` and
  * optionally linked `Communication`section elements.
  * >NOTE: Element are MOVED from ied document to the project not copied
@@ -396,7 +386,8 @@ export function insertIed(
   ied: Element,
   options: InsertIedOptions = { addCommunicationSection: true },
 ): Insert[] {
-  if (!isSCL(scl) || !isIED(ied) || isNameUnique(scl, ied)) return [];
+  if (!checkInsertIed(scl, ied, options).allowed) return [];
+
   const insertCommunication: Insert[] = [];
   if (options.addCommunicationSection)
     insertCommunication.push(...addCommunicationElements(ied, scl));
