@@ -1,3 +1,5 @@
+import { Difference, SclReasons } from "../foundation/reasons.js";
+import { collect } from "../foundation/collect.js";
 import { fcdaBaseTypes } from "../tFCDA/fcdaBaseTypes.js";
 import { extRefTypeRestrictions } from "./extRefTypeRestrictions.js";
 
@@ -21,6 +23,94 @@ export type DoesFcdaMeetExtRefRestrictionsOptions = {
   checkOnlyBType?: boolean;
 };
 
+/** Ed 1 to Ed 2 compatibility: ENS <> INS and ENC <> INC are compatible */
+function isCdcCompatible(cdcFcda: string, cdcExtRef: string): boolean {
+  const compatible: Record<string, string> = {
+    ENS: "INS",
+    INS: "ENS",
+    ENC: "INC",
+    INC: "ENC",
+  };
+
+  return cdcFcda === cdcExtRef || compatible[cdcFcda] === cdcExtRef;
+}
+
+/** @returns Each restriction of `extRef` that `fcda` does not meet */
+export function* extRefRestrictionReasons(
+  extRef: Element,
+  fcda: Element,
+  options: DoesFcdaMeetExtRefRestrictionsOptions = { checkOnlyBType: false },
+): Generator<SclReasons> {
+  // Vendor does not provide data for the check so any FCDA meets restriction
+  const pDO = extRef.getAttribute("pDO");
+  if (pDO === null) return;
+
+  const extRefSpec = extRefTypeRestrictions(extRef);
+  if (!extRefSpec) {
+    const pDA = extRef.getAttribute("pDA");
+    const value = pDA ? `${pDO}.${pDA}` : pDO;
+    yield {
+      reference: { missing: [{ tag: "ExtRef", attribute: "pDO", value }] },
+    };
+    return;
+  }
+
+  const fcdaTypes = fcdaBaseTypes(fcda);
+  if (!fcdaTypes) {
+    const [doName, daName] = ["doName", "daName"].map((name) =>
+      fcda.getAttribute(name),
+    );
+    const value = [doName, daName].filter((name) => name).join(".");
+    yield {
+      reference: { missing: [{ tag: "FCDA", attribute: "doName", value }] },
+    };
+    return;
+  }
+
+  const differences: Difference[] = [];
+
+  const pServT = extRef.getAttribute("pServT");
+  const { controlBlockType, checkOnlyBType } = options;
+  if (pServT && controlBlockType && controlBlockType !== pServT)
+    differences.push({
+      attribute: "pServT",
+      expected: pServT,
+      actual: controlBlockType,
+    });
+
+  // Some vendors allow subscribing of e.g. ACT to SPS, both bType BOOLEAN
+  if (!checkOnlyBType) {
+    const pLN = extRef.getAttribute("pLN");
+    const lnClass = fcda.getAttribute("lnClass");
+    if (pLN && pLN !== lnClass)
+      differences.push({
+        attribute: "pLN",
+        expected: pLN,
+        actual: lnClass ?? "",
+      });
+
+    if (!isCdcCompatible(fcdaTypes.cdc, extRefSpec.cdc))
+      differences.push({
+        attribute: "pDO",
+        expected: extRefSpec.cdc,
+        actual: fcdaTypes.cdc,
+      });
+  }
+
+  if (
+    (checkOnlyBType || extRef.getAttribute("pDA")) &&
+    !isBasicTypeEqual(fcdaTypes.bType, extRefSpec.bType)
+  )
+    differences.push({
+      attribute: "pDA",
+      expected: extRefSpec.bType ?? "",
+      actual: fcdaTypes.bType ?? "",
+    });
+
+  if (differences.length)
+    yield { restriction: { mismatch: [{ tag: "ExtRef", differences }] } };
+}
+
 /**
  * This function checks if restrictions of an `ExtRef` element given by
  * `pDO` and optionally by `pDA`, `pLN` and `pServT` are met by the FCDA/FCD
@@ -35,49 +125,5 @@ export function doesFcdaMeetExtRefRestrictions(
   fcda: Element,
   options: DoesFcdaMeetExtRefRestrictionsOptions = { checkOnlyBType: false },
 ): boolean {
-  // Vendor does not provide data for the check so any FCDA meets restriction
-  if (!extRef.hasAttribute("pDO")) return true;
-
-  const fcdaTypes = fcdaBaseTypes(fcda);
-  const extRefSpec = extRefTypeRestrictions(extRef);
-
-  // Check cannot be performed assume restriction check to fail
-  if (!extRefSpec || !fcdaTypes) return false;
-
-  // If service type specified it must match
-  if (
-    extRef.getAttribute("pServT") &&
-    options.controlBlockType &&
-    options.controlBlockType !== extRef.getAttribute("pServT")
-  )
-    return false;
-
-  // Some vendors allow subscribing of e.g. ACT to SPS, both bType BOOLEAN
-  if (options.checkOnlyBType)
-    return isBasicTypeEqual(fcdaTypes.bType, extRefSpec.bType);
-
-  if (
-    extRef.getAttribute("pLN") &&
-    extRef.getAttribute("pLN") !== fcda.getAttribute("lnClass")
-  )
-    return false;
-
-  // Ed 1 to Ed 2 compatibility. The following are compatible:
-  // ENS <> INS, ENC <> INC
-  if (
-    fcdaTypes.cdc !== extRefSpec.cdc &&
-    !(fcdaTypes.cdc === "ENS" && extRefSpec.cdc === "INS") &&
-    !(fcdaTypes.cdc === "INS" && extRefSpec.cdc === "ENS") &&
-    !(fcdaTypes.cdc === "ENC" && extRefSpec.cdc === "INC") &&
-    !(fcdaTypes.cdc === "INC" && extRefSpec.cdc === "ENC")
-  )
-    return false;
-
-  if (
-    extRef.getAttribute("pDA") &&
-    !isBasicTypeEqual(fcdaTypes.bType, extRefSpec.bType)
-  )
-    return false;
-
-  return true;
+  return collect(extRefRestrictionReasons(extRef, fcda, options)).allowed;
 }

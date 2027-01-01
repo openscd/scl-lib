@@ -1,5 +1,8 @@
 export { TreeSelection } from "./foundation/utils.js";
 
+export { check } from "./check.js";
+export * from "./foundation/reasons.js";
+
 export { updateBay } from "./tBay/updateBay.js";
 export { updateVoltageLevel } from "./tVoltageLevel/updateVoltageLevel.js";
 export { updateSubstation } from "./tSubstation/updateSubstation.js";
@@ -7,6 +10,7 @@ export { removeProcessElement } from "./tSubstation/removeProcessElement.js";
 export { updateLnType } from "./tSubstation/updateLnType.js";
 
 export { InsertIedOptions, insertIed } from "./tIED/insertIED.js";
+export { checkInsertIed } from "./tIED/checkInsertIed.js";
 export { updateIED } from "./tIED/updateIED.js";
 export { removeIED } from "./tIED/removeIED.js";
 export type { RemoveIedOptions } from "./tIED/removeIED.js";
@@ -59,6 +63,7 @@ export { unsubscribe } from "./tExtRef/unsubscribe.js";
 export { Connection } from "./tExtRef/subscribe.js";
 export { SubscribeOptions } from "./tExtRef/subscribe.js";
 export { subscribe } from "./tExtRef/subscribe.js";
+export { checkSubscribe } from "./tExtRef/checkSubscribe.js";
 export { extRefTypeRestrictions } from "./tExtRef/extRefTypeRestrictions.js";
 export {
   DoesFcdaMeetExtRefRestrictionsOptions,
