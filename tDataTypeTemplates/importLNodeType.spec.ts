@@ -93,4 +93,27 @@ describe("Function to import LNodeType with its sub data", () => {
 
     expect(edits2[0]).to.satisfies(isInsert);
   });
+
+  it("does not insert existing types that only differ in XML attribute order", () => {
+    const toDoc = (das: string) =>
+      new DOMParser().parseFromString(
+        `<SCL xmlns="http://www.iec.ch/61850/2003/SCL"><DataTypeTemplates>
+          <LNodeType lnClass="CILO" id="CILO"><DO name="Beh" type="Beh"/></LNodeType>
+          <DOType cdc="ENS" id="Beh">${das}</DOType>
+        </DataTypeTemplates></SCL>`,
+        "application/xml",
+      );
+    const library = toDoc(
+      `<DA bType="INT32" fc="ST" name="stVal"/>
+       <DA bType="Quality" fc="ST" name="q"/>`,
+    );
+    const target = toDoc(
+      `<DA name="stVal" fc="ST" bType="INT32"/>
+       <DA name="q" fc="ST" bType="Quality"/>`,
+    );
+
+    const edits = importLNodeType(library.querySelector("LNodeType")!, target);
+
+    expect(edits.length).to.equal(0);
+  });
 });

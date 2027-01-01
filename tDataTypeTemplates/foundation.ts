@@ -1,3 +1,10 @@
+/** Sorts by `name`, as `outerHTML` depends on the order of the XML attributes */
+function compareByName(a: Element, b: Element): number {
+  return (a.getAttribute("name") ?? "").localeCompare(
+    b.getAttribute("name") ?? "",
+  );
+}
+
 function describeEnumType(element: Element): { vals: Record<string, string> } {
   const vals: Record<string, string> = {};
 
@@ -20,7 +27,7 @@ function describeDAType(element: Element): {
   const bdas: Record<string, Record<string, string | null>> = {};
   for (const bda of Array.from(element.children)
     .filter((child) => child.tagName === "BDA")
-    .sort((c1, c2) => c1.outerHTML.localeCompare(c2.outerHTML))) {
+    .sort(compareByName)) {
     const [bType, type, dchg, dupd, qchg] = [
       "bType",
       "type",
@@ -37,7 +44,7 @@ function describeDOType(element: Element) {
   const sdos: Record<string, Record<string, string | null>> = {};
   for (const sdo of Array.from(element.children)
     .filter((child) => child.tagName === "SDO")
-    .sort((c1, c2) => c1.outerHTML.localeCompare(c2.outerHTML))) {
+    .sort(compareByName)) {
     const [name, type, transient] = ["name", "type", "transient"].map((attr) =>
       sdo.getAttribute(attr),
     );
@@ -46,7 +53,7 @@ function describeDOType(element: Element) {
   const das: Record<string, Record<string, string | null>> = {};
   for (const da of Array.from(element.children)
     .filter((child) => child.tagName === "DA")
-    .sort((c1, c2) => c1.outerHTML.localeCompare(c2.outerHTML))) {
+    .sort(compareByName)) {
     const [name, fc, bType, type, dchg, dupd, qchg] = [
       "name",
       "fc",
@@ -76,7 +83,7 @@ function describeLNodeType(element: Element) {
   const dos: Record<string, Record<string, string | null>> = {};
   for (const doElement of Array.from(element.children)
     .filter((child) => child.tagName === "DO")
-    .sort((c1, c2) => c1.outerHTML.localeCompare(c2.outerHTML))) {
+    .sort(compareByName)) {
     const [name, type, transient] = ["name", "type", "transient"].map((attr) =>
       doElement.getAttribute(attr),
     );
